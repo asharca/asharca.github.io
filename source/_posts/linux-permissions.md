@@ -70,9 +70,8 @@ drwxr-xr-x 4 ashark ashark 4096 Nov 11 09:46 tmp/
 
 这两个都设置了 SUID 权限，普通用户在执行 sudo 命令时，可以临时获得 root 权限。
 
-{% note primary %}
-当然，sudo 执行时会检查 /etc/sudoers 文件，允许的用户和用户组才能够执行 sudo，比如 wheel 用户组
-{% endnote %}
+> [!IMPORTANT]
+> 当然，sudo 执行时会检查 /etc/sudoers 文件，允许的用户和用户组才能够执行 sudo，比如 wheel 用户组
 
 ## Capabilities
 
@@ -153,9 +152,8 @@ man capabilities
 
 ## SELinux
 
-{% note primary %}
-目前，AppArmor 为 Ubuntu、OpenSUSE、SUSE、Debian 默认的 LSM；SELinux 为 RHEL、Fedora、CentOS 默认的 LSM。ArchLinux 默认不使用 LSM，需要单独安装启用。
-{% endnote %}
+> [!IMPORTANT]
+> 目前，AppArmor 为 Ubuntu、OpenSUSE、SUSE、Debian 默认的 LSM；SELinux 为 RHEL、Fedora、CentOS 默认的 LSM。ArchLinux 默认不使用 LSM，需要单独安装启用。
 
 SELinux（Security-Enhanced Linux）是由美国国家安全局（NSA）开发并集成到 Linux 内核中的一个 强制访问控制（Mandatory Access Control, MAC） 系统。它是 Linux 系统中增强安全性的一个重要模块，能够通过策略对系统中的所有对象（文件、进程、网络等）进行精细的权限管理，超越传统的用户权限和文件权限机制。
 

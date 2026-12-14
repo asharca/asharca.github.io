@@ -19,9 +19,8 @@ index_img:
 
 <!--more -->
 
-{% note warning %}
-本文仅用于学习网络代理技术、访问学术与开发资源等正当用途。请遵守你所在地区的法律法规，并对自己的行为负责。
-{% endnote %}
+> [!WARNING]
+> 本文仅用于学习网络代理技术、访问学术与开发资源等正当用途。请遵守你所在地区的法律法规，并对自己的行为负责。
 
 ## 一、原理与术语
 
@@ -59,9 +58,8 @@ index_img:
 | WireGuard | UDP | 速度快、配置简单 | 易被识别，适合中转/自用 |
 | Tor | 多跳 | 匿名性强、速度慢 | 仅适合特定匿名需求 |
 
-{% note primary %}
-**新手结论**：如果是自建，优先 **VLESS + Reality**（无需域名、抗封最强）或 **Hysteria2**（追求速度）；如果是买机场，客户端选 **Clash 系**（mihomo 内核）即可全协议通吃。
-{% endnote %}
+> [!IMPORTANT]
+> **新手结论**：如果是自建，优先 **VLESS + Reality**（无需域名、抗封最强）或 **Hysteria2**（追求速度）；如果是买机场，客户端选 **Clash 系**（mihomo 内核）即可全协议通吃。
 
 ## 二、先决条件：你得先有一个「节点」
 
@@ -114,9 +112,8 @@ index_img:
 3. 开启 **TUN 模式**（虚拟网卡）即可全局代理，包括不支持代理设置的程序。
 4. 「设置」里开启「开机自启」和「系统代理」。
 
-{% note info %}
-**v2rayN** 更适合喜欢手动逐个管理节点、调试协议参数的用户，内置 Xray 与 sing-box 双内核切换。**NekoRay** 也曾是跨平台手动配置党的常用选择，但目前已停止维护，新用户建议优先 Clash Verge Rev 或 sing-box。
-{% endnote %}
+> [!NOTE]
+> **v2rayN** 更适合喜欢手动逐个管理节点、调试协议参数的用户，内置 Xray 与 sing-box 双内核切换。**NekoRay** 也曾是跨平台手动配置党的常用选择，但目前已停止维护，新用户建议优先 Clash Verge Rev 或 sing-box。
 
 ### 3.2 macOS
 
@@ -211,9 +208,8 @@ iOS 的难点不在客户端，而在 **App Store 区域限制**：主流代理 
 2. App Store 切换到该账号，搜索并下载上述 App。
 3. 打开 App → 导入订阅 / 扫码导入节点 → 连接（首次需允许「添加 VPN 配置」）。
 
-{% note warning %}
-不要在 iOS 设置里手动配 HTTP 代理来翻墙——很多 App 不走系统代理。务必用上面这些基于 NEPacketTunnel 的客户端做全局 TUN。
-{% endnote %}
+> [!WARNING]
+> 不要在 iOS 设置里手动配 HTTP 代理来翻墙——很多 App 不走系统代理。务必用上面这些基于 NEPacketTunnel 的客户端做全局 TUN。
 
 ### 3.6 客户端下载地址（请认准官方源）
 
@@ -241,9 +237,8 @@ iOS 的难点不在客户端，而在 **App Store 区域限制**：主流代理 
 | iOS | Streisand | 免费 | [App Store](https://apps.apple.com/us/app/streisand/id6450534064) |
 | iOS | Surge 5 | 付费 | [App Store](https://apps.apple.com/us/app/surge-5/id1442620678) |
 
-{% note info %}
-iOS 应用均需**非中国区 Apple ID**（中国区已下架）。官方 sing-box 旧版曾被下架，现在 App Store 上的官方版本叫 **sing-box VT**。
-{% endnote %}
+> [!NOTE]
+> iOS 应用均需**非中国区 Apple ID**（中国区已下架）。官方 sing-box 旧版曾被下架，现在 App Store 上的官方版本叫 **sing-box VT**。
 
 ## 四、进阶：自建 VLESS + Reality 节点
 
@@ -304,9 +299,8 @@ sing-box run -c /etc/sing-box/config.json
 
 客户端用对应的 `uuid` / `publicKey` / `server_name` / `short_id` 填好即可连上。
 
-{% note primary %}
-追求速度可改用 **Hysteria2**：基于 QUIC，弱网/跨境高丢包时表现明显优于 TCP 协议。注意有些机房对 UDP 有 QoS 限速，需实测。
-{% endnote %}
+> [!IMPORTANT]
+> 追求速度可改用 **Hysteria2**：基于 QUIC，弱网/跨境高丢包时表现明显优于 TCP 协议。注意有些机房对 UDP 有 QoS 限速，需实测。
 
 ## 五、分流规则：别让所有流量都绕一圈
 

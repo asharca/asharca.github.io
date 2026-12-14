@@ -12,12 +12,11 @@ index_img:
 
 <!-- more -->
 
-{% note primary %}
-`Laravel`: 11.x
-PHP: 8.x
-code: `vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php`
-docs: <https://laravel.com/docs/11.x/helpers#pipeline>
-{% endnote %}
+> [!IMPORTANT]
+> `Laravel`: 11.x
+> PHP: 8.x
+> code: `vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php`
+> docs: <https://laravel.com/docs/11.x/helpers#pipeline>
 
 ## 理解 Pipeline 模式
 

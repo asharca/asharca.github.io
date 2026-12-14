@@ -12,18 +12,16 @@ Laravel Collection 原理和用法解析。
 
 <!-- more -->
 
-{% note primary %}
-Laravel: 11.x
-PHP: 8.x
-code: vendor/laravel/framework/src/Illuminate/Collections/Collection.php
-docs: <https://laravel.com/docs/11.x/collections>
-{% endnote %}
+> [!IMPORTANT]
+> Laravel: 11.x
+> PHP: 8.x
+> code: vendor/laravel/framework/src/Illuminate/Collections/Collection.php
+> docs: <https://laravel.com/docs/11.x/collections>
 
 ## 介绍
 
-{% note primary %}
-Illuminate\Support\Collection 类提供了一个流畅、方便的包装器来处理数据数组。Collection 可以看作是 PHP 数组的超级增强版。不仅保留了数组的所有基本功能，还提供了大量强大的方法，将复杂的数据操作转变为简单、优雅的链式调用，提高了开发效率和代码可读性。
-{% endnote %}
+> [!IMPORTANT]
+> Illuminate\Support\Collection 类提供了一个流畅、方便的包装器来处理数据数组。Collection 可以看作是 PHP 数组的超级增强版。不仅保留了数组的所有基本功能，还提供了大量强大的方法，将复杂的数据操作转变为简单、优雅的链式调用，提高了开发效率和代码可读性。
 
 在 Laravel 里面，Collection 随处可见
 
@@ -132,9 +130,8 @@ $users = collect([
 $activeUsers = $users->filter->active;  // 简化的过滤语法
 ```
 
-{% note primary %}
-HigherOrderCollectionProxy 大致原理：Collection 本身没有 filter, map, reduce 属性（注意这里是属性，不是方法），通过 EnumeratesValues 的__get() 方法调用 HigherOrderCollectionProxy 并设置 method 为 filter/map 等等，然后返回 HigherOrderCollectionProxy，当链式调用属性 active 时会通过 HigherOrderCollectionProxy 的__get 去使用代理的 method，返回 Collection 类，循环往复。
-{% endnote %}
+> [!IMPORTANT]
+> HigherOrderCollectionProxy 大致原理：Collection 本身没有 filter, map, reduce 属性（注意这里是属性，不是方法），通过 EnumeratesValues 的__get() 方法调用 HigherOrderCollectionProxy 并设置 method 为 filter/map 等等，然后返回 HigherOrderCollectionProxy，当链式调用属性 active 时会通过 HigherOrderCollectionProxy 的__get 去使用代理的 method，返回 Collection 类，循环往复。
 
 ### Macroable
 
@@ -196,9 +193,8 @@ Collection 有很多使用的方法，比如按照对象的某个元素分组 gr
 
 从源码角度上分析学到了 PHP 接口和 Trait 的结合使用，闭包的设计，`__get()` `__call()` `__callStatic()` 的动态调用，使用 `func_num_args()` 方法实现方法重载。
 
-{% note primary %}
-`__get()`：当类不存在属性时调用这个方法
-`__call()`：当方法不存在时调用这个方法
-`__callStatic()`：当静态方法不存在时调用的方法
-`func_num_args()`：返回函数的参数个数
-{% endnote %}
+> [!IMPORTANT]
+> `__get()`：当类不存在属性时调用这个方法
+> `__call()`：当方法不存在时调用这个方法
+> `__callStatic()`：当静态方法不存在时调用的方法
+> `func_num_args()`：返回函数的参数个数

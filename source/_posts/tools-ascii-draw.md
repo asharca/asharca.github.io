@@ -33,10 +33,9 @@ index_img: ../img/cover_ascii.jpg
                .................................
 ```
 
-{% note primary %}
-优点：兼容性强，可以在任意显示 ASCII 的设备上展示图形，占用空间极小
-缺点：只能绘制简单、单一的图形
-{% endnote %}
+> [!IMPORTANT]
+> 优点：兼容性强，可以在任意显示 ASCII 的设备上展示图形，占用空间极小
+> 缺点：只能绘制简单、单一的图形
 
 ## [Graph-Easy](https://github.com/ironcamel/Graph-Easy)
 
@@ -203,6 +202,5 @@ graph TB
 
 现在程序语言里面有很多内置模块能够将对象用 ASCII 字符体现出来，比如 python-tabulate，相对自己写输出来说也要直观不少，在以前哪个年代，纯 ASCII 字符绘制的图形也是挺炫酷的。
 
-{% note primary %}
-参考文章 [如何制作纯 ASCII 文本流程图](https://www.digglife.net/articles/ascii-flowchart-how-to.html)
-{% endnote %}
+> [!IMPORTANT]
+> 参考文章 [如何制作纯 ASCII 文本流程图](https://www.digglife.net/articles/ascii-flowchart-how-to.html)

@@ -350,7 +350,6 @@ span2 := []*16bytes   // 16字节的块池
 
 本次折腾结束，Go 对内存做了很多处理，能够让我们不手动管理内存也能得到极高的效率，这点确实要比 C 好很多。
 
-{% note primary %}
-疑问：
-goarch.PtrSize 代表什么意思？
-{% endnote %}
+> [!IMPORTANT]
+> 疑问：
+> goarch.PtrSize 代表什么意思？

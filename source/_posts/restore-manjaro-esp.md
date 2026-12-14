@@ -49,9 +49,8 @@ OK，介绍完毕，正事开干
 
 - [Manjaro 官网](https://manjaro.org/) 下载 iso 镜像文件
 
-{% note primary %}
-下载太慢可以去 [清华镜像站](https://mirrors.tuna.tsinghua.edu.cn/osdn/storage/g/m/ma/manjaro/) 下载
-{% endnote %}
+> [!IMPORTANT]
+> 下载太慢可以去 [清华镜像站](https://mirrors.tuna.tsinghua.edu.cn/osdn/storage/g/m/ma/manjaro/) 下载
 
 制作启动盘
 
@@ -80,11 +79,10 @@ sudo manjaro-chroot -a
 ## 正常情况等待提示输入 '1' 即可
 ```
 
-{% note danger %}
-注意，如果是格式化 esp 分区 (uuid 发生变化), 会导致格式化的分区不能自动挂载，有两种解决方案
-1. 进入 chroot 后修改 /etc/fstab 修改格式化分区 uuid 后再次使用上述指令
-2. 尝试手动挂载 linux 系统所在分区
-{% endnote %}
+> [!CAUTION]
+> 注意，如果是格式化 esp 分区 (uuid 发生变化), 会导致格式化的分区不能自动挂载，有两种解决方案
+> 1. 进入 chroot 后修改 /etc/fstab 修改格式化分区 uuid 后再次使用上述指令
+> 2. 尝试手动挂载 linux 系统所在分区
 
 因为我是格式化的 esp 分区，不能自动挂载上 efi 分区，我尝试的是手动挂载，下面是我我挂载的分区
 
@@ -107,9 +105,8 @@ sudo chroot /mnt
 mount -t efivarfs efivarfs /sys/firmware/efi/efivars
 ```
 
-{% note info %}
-挂载好后别忘了 `sudo manjaro-chroot -a`
-{% endnote %}
+> [!NOTE]
+> 挂载好后别忘了 `sudo manjaro-chroot -a`
 
 ### 重装并更新 grub
 
@@ -123,9 +120,8 @@ sudo update-grub
 
 进入系统后再次输入 `update-grub`, grub 会识别到电脑的其他系统，开机才会出现 grub 多重引导.
 
-{% note info %}
-如果出现超时无法进入系统，注意修改 /etc/fstab 文件里面 ESP 的 UUID
-{% endnote %}
+> [!NOTE]
+> 如果出现超时无法进入系统，注意修改 /etc/fstab 文件里面 ESP 的 UUID
 
 
 ## 参考文章

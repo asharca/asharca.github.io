@@ -22,11 +22,10 @@ Trilium Notes 开源、跨平台的个人笔记管理软件，可以方便结构
 
 之前就已经注意了了 Trilium，但是一直没用时间迁移过来，忙着毕业和找工作。现在工作稳定了，为了更方便的学习知识，将博客和笔记分开记录，博客使用 Hexo，笔记使用 Trilium，数据备份到坚果云。接下来开始正式介绍、使用 Trilium。
 
-{% note danger %}
-请注意，本文只是介绍 Trilium 的优点和我查阅官方 Wiki 对它的理解，不涉及安装教程。
-因为 Trilium 已经进入维护阶段，版本停留在了 0.63，我使用的是 Triliumnext，官方仓库在这 <https://github.com/TriliumNext/>
-相较原版，支持多语言，用 TS 重构，可自定义菜单栏。
-{% endnote %}
+> [!CAUTION]
+> 请注意，本文只是介绍 Trilium 的优点和我查阅官方 Wiki 对它的理解，不涉及安装教程。
+> 因为 Trilium 已经进入维护阶段，版本停留在了 0.63，我使用的是 Triliumnext，官方仓库在这 <https://github.com/TriliumNext/>
+> 相较原版，支持多语言，用 TS 重构，可自定义菜单栏。
 
 ## Trilium 简介
 
@@ -120,9 +119,8 @@ Trilium 的属性有两种类型
 - hideChildrenOverview：在父注释的编辑器中隐藏子注释
 - viewType：设置子笔记的视图（网格或列表）
 
-{% note primary %}
-属性并没有展示完整，Trilium 扩展性很强，可以自己编写脚本笔记指定某个属性去做什么。
-{% endnote %}
+> [!IMPORTANT]
+> 属性并没有展示完整，Trilium 扩展性很强，可以自己编写脚本笔记指定某个属性去做什么。
 
 ### Promoted 属性
 
@@ -242,9 +240,8 @@ module.exports = WordCountWidget;
 
 内置笔记（节点），以 `#calendarRoot` 标识，是官方针对日期型任务做的功能。
 
-{% note primary%}
-我打算把生活日志和学习打卡放在这里，相对比分成两个 markdown 文件记录要清晰很多。
-{% endnote %}
+> [!IMPORTANT]
+> 我打算把生活日志和学习打卡放在这里，相对比分成两个 markdown 文件记录要清晰很多。
 
 ### Render Note
 

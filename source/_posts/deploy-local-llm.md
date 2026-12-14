@@ -44,9 +44,8 @@ index_img:
 | 32B | 20–24 GB | RTX 4090 / M 系 32–48G |
 | 70B | 40–48 GB | 双卡 / M 系 64G+ |
 
-{% note primary %}
-**Apple Silicon** 的统一内存可被 GPU 直接当显存用，64G 内存的 Mac 能跑 70B 量化模型，是本地推理性价比很高的选择。**NVIDIA** 在高并发、生产部署（vLLM）上仍是唯一解。
-{% endnote %}
+> [!IMPORTANT]
+> **Apple Silicon** 的统一内存可被 GPU 直接当显存用，64G 内存的 Mac 能跑 70B 量化模型，是本地推理性价比很高的选择。**NVIDIA** 在高并发、生产部署（vLLM）上仍是唯一解。
 
 ## 二、方案对比
 
@@ -151,9 +150,8 @@ docker run -d -p 3000:8080 \
 
 浏览器打开 `http://localhost:3000`，它会自动发现本机 Ollama 的模型。支持多用户、对话历史、RAG 上传文档、联网等。
 
-{% note info %}
-不想用命令行的话，**LM Studio**（[lmstudio.ai](https://lmstudio.ai/) 下载）是另一条路：图形化搜索/下载 GGUF 模型、内置聊天界面，并能一键开启 OpenAI 兼容本地服务器。Mac 上还支持 MLX 加速。
-{% endnote %}
+> [!NOTE]
+> 不想用命令行的话，**LM Studio**（[lmstudio.ai](https://lmstudio.ai/) 下载）是另一条路：图形化搜索/下载 GGUF 模型、内置聊天界面，并能一键开启 OpenAI 兼容本地服务器。Mac 上还支持 MLX 加速。
 
 ## 五、进阶：llama.cpp（榨干单机）
 
@@ -228,9 +226,8 @@ curl http://localhost:8000/v1/chat/completions \
   -d '{"model":"Qwen/Qwen2.5-7B-Instruct","messages":[{"role":"user","content":"hi"}]}'
 ```
 
-{% note warning %}
-vLLM 默认按**未量化或权重量化**加载，显存需求远高于 Ollama 的 GGUF Q4。上生产前务必按上表估算显存，并用 `--max-model-len` 控制 KV Cache 占用。
-{% endnote %}
+> [!WARNING]
+> vLLM 默认按**未量化或权重量化**加载，显存需求远高于 Ollama 的 GGUF Q4。上生产前务必按上表估算显存，并用 `--max-model-len` 控制 KV Cache 占用。
 
 ## 七、接入实际应用
 
