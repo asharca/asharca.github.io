@@ -1,20 +1,12 @@
 ---
 title: 透明代理与 hysteria2 同机踩坑记
-category:
-  - 网络
-tags:
-  - 科学上网
-  - hysteria2
-  - sing-box
-  - mihomo
-  - tproxy
-  - nftables
-  - 策略路由
-  - MikroTik
 date: 2026-06-15 17:20:00
 updated:
+category: [网络与安全]
+tags: [科学上网, Hysteria2, sing-box, mihomo, TPROXY, nftables, 策略路由, MikroTik]
 mermaid: true
-index_img:
+index_img: ../img/cover_hysteria2_tproxy.jpg
+excerpt: "旁路由同机部署 mihomo 透明代理与 sing-box hysteria2 入站连踩两坑：回包被劫持与游戏出站被二次代理。完整复盘抓包排障与 Linux netfilter、fwmark、TPROXY、cgroup 匹配原理。"
 ---
 
 
@@ -25,7 +17,6 @@ index_img:
 
 两个坑的根子是同一个：**这台机器自己的透明代理，把 hysteria2 服务端的「回包」和「出站」都吃掉了。** 本文完整复盘排障过程，并借此把 Linux 的 netfilter 钩子、fwmark 策略路由、TPROXY 原理、以及 nftables 的 socket/cgroup 匹配讲透。
 
-<!--more -->
 
 ## 环境拓扑
 
@@ -40,9 +31,9 @@ index_img:
 
 ---
 
-# 第一个坑：hy2 节点连不上
+## 第一个坑：hy2 节点连不上
 
-## 现象：能听、能回环、就是连不上
+### 现象：能听、能回环、就是连不上
 
 服务在跑、端口在听：
 
@@ -57,7 +48,7 @@ UNCONN 0 0 *:28585 *:* users:(("sing-box",pid=245190,fd=12))
 
 可一旦换成**手机流量（真·外部客户端）**连，就连不上，而且服务端日志**一条外部连接都没有**。本机能通、外部为空，矛盾点很明确：要么入站没进来，要么回包没出去。**抓包。**
 
-## 抓包：回包跑去了 `lo`
+### 抓包：回包跑去了 `lo`
 
 ```bash
 $ sudo tcpdump -ni any udp port 28585
@@ -76,11 +67,11 @@ lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 688
 
 ---
 
-## 插播：Linux 网络原理——tproxy、fwmark 与策略路由
+### 插播：Linux 网络原理——tproxy、fwmark 与策略路由
 
 透明代理（tproxy）能「凭空把别人的流量塞进自己」，靠的是内核三件套：**netfilter 钩子** + **fwmark** + **策略路由**。
 
-### 1. 数据包在内核里的旅程与 netfilter 钩子
+#### 1. 数据包在内核里的旅程与 netfilter 钩子
 
 一个包进出内核会经过几个固定的「钩子点」，nftables/iptables 就挂在这些点上做手脚：
 
@@ -107,7 +98,7 @@ lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 688
 
 nftables 的 base chain 用 `hook` + `priority` 定位。同一个钩子上可以挂多条 base chain，按 **priority 数字从小到大**依次执行。还有个关键类型 **`type route` 的 output 链**：如果它**改了包的 fwmark 或目的地址，内核会重新做一次路由判定**——这正是把包「改道」去回环的扳手。
 
-### 2. 策略路由：不止一张路由表
+#### 2. 策略路由：不止一张路由表
 
 很多人以为 Linux 只有一张路由表（`main`）。其实内核支持**多张路由表**，由 **`ip rule`（策略规则）**决定某个包该查哪张表。规则按优先级从上往下匹配，可以按**源地址、fwmark、入接口**等条件选表：
 
@@ -118,7 +109,7 @@ $ ip rule
 32766:  from all lookup main
 ```
 
-### 3. fwmark + `dev lo` 这套 TPROXY 戏法
+#### 3. fwmark + `dev lo` 这套 TPROXY 戏法
 
 mihomo 透明代理的核心，就是把「该代理的包」打上 `fwmark 0x1`，再用策略路由把它们导进一张特殊的表：
 
@@ -147,13 +138,13 @@ table inet mihomo_tproxy_local {
 }
 ```
 
-### 4. socket 匹配：按进程（uid / cgroup）放行
+#### 4. socket 匹配：按进程（uid / cgroup）放行
 
 第 ① 条 `meta skuid 995 return` 用到了 nftables 的 **`socket` 匹配能力**：内核可以反查「这个包属于哪个本地 socket」，从而知道它的**属主 uid、甚至所属 cgroup**。mihomo 正是用 `skuid 995`（自己的 `clash` 用户）给自己放行，避免代理自己的流量造成死循环。**记住这个机制——后面我们修复时也要靠它。**
 
 ---
 
-## 第一个坑的根因
+### 第一个坑的根因
 
 现在回头看回包为什么跑去 lo，一切都顺了。看 output 链的豁免名单，只放行两类包：
 
@@ -174,7 +165,7 @@ flowchart LR
 
 这也解释了「**回环测试能通、外部就不行**」：回环回包目的地是 `127.0.0.1`，正好被第 ② 条**私网放行**豁免，根本不会被打标记。一个测试方法的盲区，差点把人带沟里。
 
-## 修复一：用独立 nft 表把回包放出去
+### 修复一：用独立 nft 表把回包放出去
 
 思路：让服务端回包**绕开 mihomo 的 output 标记**。关键原则——**绝不动 mihomo 的表，也不影响全屋透明代理**。所以新建**一张完全独立的 nft 表**，挂在 output 钩子上、优先级排在 mihomo **之后**（`mangle + 10`，利用前面讲的「`type route` 改了 mark 会重新路由」），把这些入站监听端口的回包 `mark` 清零：
 
@@ -194,11 +185,11 @@ mark 归零后，包不再命中 `ip rule 100`，落回 `main` 表正常路由�
 
 ---
 
-# 第二个坑：连上了，游戏却总断
+## 第二个坑：连上了，游戏却总断
 
 hy2 节点能用之后，新问题来了：**访问 Google / YouTube 正常，一打游戏（部落冲突）就频繁断线**。而早先那台纯 hy 服务端 `10.0.10.111` 打游戏一点事没有。
 
-## 抓包：游戏出站被二次代理
+### 抓包：游戏出站被二次代理
 
 先看 hy2 客户端在访问哪些目的地：
 
@@ -225,7 +216,7 @@ $ ip route get 8.8.8.8
 8.8.8.8 via 10.0.0.1 dev ens160 ...     # 不带 mark → 直连(我们想要的)
 ```
 
-## 第二个坑的根因
+### 第二个坑的根因
 
 道理和第一个坑同源，只是这次是**出站方向**：sing-box 替 hy2 客户端访问外网时，发出的包**源端口是随机高位口**（不在我们 `hy2fix` 的 sport 名单里），又是 root 发出、目的是公网——于是再次被 mihomo 的 output 打 `mark 0x1`，导回环、灌进 mihomo，被**当成本机出站流量套用旁路由的分流规则**：
 
@@ -245,7 +236,7 @@ $ ip route get 8.8.8.8
 
 **纯 hy 服务端 `10.0.10.111` 没有 mihomo 这一层，sing-box 直接出网，游戏流量原样直连 → 正常。** 而这台 `10.0.0.13` 因为兼任旁路由，sing-box 的出站被自己的透明代理劫持二次分流，这就是冲突根源。
 
-## 修复二：按 cgroup 让 sing-box 整体直连出网
+### 修复二：按 cgroup 让 sing-box 整体直连出网
 
 第一个坑只放行了「回包」（按 sport）；要修游戏，得让 **sing-box 的全部流量（含随机端口的出站）**都绕开 mihomo。出站端口是随机的，没法按 sport 匹配——这时就轮到前面讲的 **socket cgroup 匹配**登场了。
 
@@ -268,7 +259,7 @@ table inet hy2fix {
 
 > **这个方案的代价（要想清楚再用）**：sing-box 出站既然整体直连，那么**通过这个节点访问被墙网站也会走国内直连 → 打不开**。所以这个节点的定位就变成了「国内/游戏直连出口」；要翻墙，在客户端把那些站走**另一个海外节点**即可。
 
-### cgroup 匹配的一个坑：会随服务重启失效
+#### cgroup 匹配的一个坑：会随服务重启失效
 
 `socket cgroupv2` 的 cgroup id 是在 **nft 加载规则那一刻**解析的；一旦 `sing-box.service` 重启，cgroup id 变了，旧规则就匹配不到了。解决办法是把持久化服务和 sing-box **绑定重启**：
 

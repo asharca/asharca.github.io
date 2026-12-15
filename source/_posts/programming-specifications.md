@@ -2,18 +2,17 @@
 title: 编程随想--代码整洁之道
 date: 2024-10-20 21:12:04
 updated:
-category: [Tech]
-tags: [编程随想, 设计模式]
+category: [后端与编程]
+tags: [编程随想, 代码规范, 设计模式]
 mermaid:
 index_img: ../img/cover_programming_specification.jpg
+excerpt: "基于 Clean Code 理念与日常工程实践整理的代码整洁规范，涵盖变量命名、函数抽象、SOLID 类设计原则与 JavaScript 常见约定。"
 ---
 
 > [!IMPORTANT]
 > 所有内容基于各大 code clean 项目，和自己的实践而来。不一定要全部遵守，没有最佳实践，只有最合适的实践。
 
-整洁有秩序的代码更能让人心情愉快，也为了避免「屎山」，建议所有程序员都保持自己的代码保持整洁，提高自己的代码质量，不要推积技术债。
-
-<!-- more -->
+整洁有秩序的代码更能让人心情愉快，也为了避免「屎山」，建议所有程序员都保持自己的代码整洁，提高代码质量，不要堆积技术债。
 
 ## 所有语言通用
 
@@ -68,14 +67,16 @@ index_img: ../img/cover_programming_specification.jpg
 - 不要在代码库中遗留被注释掉的代码
 - 不需要版本更新类型注释
 - 避免位置标记
-- 避免在源文件中写入法律评论
+- 避免在源文件中写入冗余的版权/法律声明注释
 
-## Javascript
+## JavaScript
 
+- 优先使用 `const` 与严格相等 `===`，减少隐式类型转换
+- 避免直接修改入参或共享对象状态，降低副作用
 - 避免类型判断，因为 js 是弱类型语言，可以使用 TypeScript
 - Async/Await 是较 Promises 更好的选择（ES6 使用 Promises，ES7 优先 Async/Await）
 
 ## 参考
 
-- https://github.com/alivebao/clean-code-js
-- https://zhuanlan.zhihu.com/p/341932391
+- [clean-code-js (GitHub)](https://github.com/alivebao/clean-code-js)
+- [代码整洁之道实践笔记（知乎）](https://zhuanlan.zhihu.com/p/341932391)

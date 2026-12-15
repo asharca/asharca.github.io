@@ -2,15 +2,14 @@
 title: 源码分析--Laravel Pipeline
 date: 2024-12-19 23:20:26
 updated:
-category: [Tech]
+category: [后端与编程]
 tags: [PHP, Laravel, Pipeline, 源码分析]
 mermaid:
-index_img:
+index_img: ../img/cover_laravel_pipeline.jpg
+excerpt: "深入剖析 Laravel Pipeline 管道模式的设计思路、核心源码实现与洋葱模型调用链，结合实战场景展示条件处理与异常处理用法。"
 ---
 
 在软件开发中，数据处理往往需要经过多个步骤。`Laravel` 框架提供的 Pipeline（管道）模式为这类需求提供了优雅的解决方案。本文将深入剖析 Pipeline 模式的工作原理及其在实际开发中的应用。
-
-<!-- more -->
 
 > [!IMPORTANT]
 > `Laravel`: 11.x

@@ -2,15 +2,14 @@
 title: 源码分析--Laravel Collection
 date: 2024-11-28 18:52:40
 updated:
-category: [Tech]
+category: [后端与编程]
 tags: [PHP, Laravel, Collection, 源码分析]
 mermaid:
 index_img: ../img/cover_laravel_collection.jpg
+excerpt: "结合源码解析 Laravel Collection 集合的核心接口、Trait（EnumeratesValues / Macroable）与 LazyCollection 延迟计算设计原理。"
 ---
 
 Laravel Collection 原理和用法解析。
-
-<!-- more -->
 
 > [!IMPORTANT]
 > Laravel: 11.x
@@ -189,7 +188,7 @@ foreach ($lazyCollection as $item) {
 
 ## 总结
 
-Collection 有很多使用的方法，比如按照对象的某个元素分组 groupBy，分块 chunk，扁平化 flatten，函数式编程（map、filter、reduce、every...）。还了解到 data_set,data_get,date_forget helper 系列函数负责使用「.」符号处理嵌套的数组。
+Collection 有很多实用的方法，比如按照对象的某个元素分组 groupBy，分块 chunk，扁平化 flatten，函数式编程（map、filter、reduce、every...）。还了解到 `data_set`、`data_get`、`data_forget` helper 系列函数负责使用「.」符号处理嵌套的数组。
 
 从源码角度上分析学到了 PHP 接口和 Trait 的结合使用，闭包的设计，`__get()` `__call()` `__callStatic()` 的动态调用，使用 `func_num_args()` 方法实现方法重载。
 

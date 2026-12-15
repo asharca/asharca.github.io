@@ -1,16 +1,15 @@
 ---
 title: 盘点 ASCII 字符绘图工具
-date: 2020-5-2
+date: 2020-05-02 00:00:00
 updated:
-category: [Tools]
-tags: [Markdwon, Programming, VSCode 插件, 绘图]
+category: [效率工具]
+tags: [Markdown, ASCII, VS Code, 绘图]
 mermaid: true
 index_img: ../img/cover_ascii.jpg
+excerpt: "盘点 Graph-Easy、DrawIt、toilet/figlet、Asciiflow2 与 Mermaid 等纯文本与 ASCII 字符绘图工具，在无图床环境下也能清晰表达流程图与架构图。"
 ---
 
 旧文整理：使用纯 ASCII 字符绘制图形，在 2024 年，已经很少人能用到这些工具了吧，常见于一些规范、协议、linux 帮助文档，采用的都是纯文本形式编写。之前写博客被图床困扰，遂使用纯 ASCII 替换部分简图。
-
-<!-- more -->
 
 ## 示例
 
@@ -153,7 +152,7 @@ sudo pacman -S figlet
 
 ### 示例
 
-![](../img/ascii_example.jpg)
+![toilet ASCII 艺术字示例](../img/ascii_example.jpg)
 
 ## Asciiflow2
 

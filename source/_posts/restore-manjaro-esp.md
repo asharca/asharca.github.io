@@ -1,19 +1,18 @@
 ---
 title: 双系统恢复删除的 Linux ESP 分区
-date: 2020-08-07 22:00
+date: 2020-08-07 22:00:00
 updated:
-category: [OS]
-tags: [Manjaro, Windows, ESP, UEFI]
+category: [系统与运维]
+tags: [Manjaro, Windows, UEFI, ESP]
 index_img: ../img/cover_manjaro.jpg
+excerpt: "记录 Manjaro + Windows 双系统在 Windows 下误删 Linux ESP 分区后的完整救援过程，包含 BIOS/UEFI 区别、LiveCD 挂载 chroot 与重建 GRUB 引导。"
 ---
 
 旧文整理：Manjaro + Windows 双系统，在 Windows 上误删除了 Linux 的 ESP 分区，开机只识别到 Windows 的解决方法。
 
-<!-- more -->
-
 ## 前言
 
-我是 Manjaro + Widnwos 双系统，其他系统也可以试一试。一般这种情况我建议备份数据直接重装。不过嘛，在我不断折腾下还是找到了恢复 ESP 的方法。在此之前，先简单介绍下 ESP 这个东西。
+我是 Manjaro + Windows 双系统，其他系统也可以试一试。一般这种情况我建议备份数据直接重装。不过嘛，在我不断折腾下还是找到了恢复 ESP 的方法。在此之前，先简单介绍下 ESP 这个东西。
 
 ## ESP
 
@@ -47,10 +46,10 @@ OK，介绍完毕，正事开干
 
 下载镜像
 
-- [Manjaro 官网](https://manjaro.org/) 下载 iso 镜像文件
+- [Manjaro 官网](https://manjaro.org/products/download/x86) 下载 iso 镜像文件
 
 > [!IMPORTANT]
-> 下载太慢可以去 [清华镜像站](https://mirrors.tuna.tsinghua.edu.cn/osdn/storage/g/m/ma/manjaro/) 下载
+> 下载太慢可以去 [清华镜像站](https://mirrors.tuna.tsinghua.edu.cn/manjaro/) 下载
 
 制作启动盘
 
@@ -128,4 +127,4 @@ sudo update-grub
 
 - [Restore_the_GRUB_Bootloader](https://wiki.manjaro.org/index.php?title=Restore_the_GRUB_Bootloader)
 
-- [第十九章、开机流程、模组管理与 Loader](http://linux.vbird.org/linux_basic/0510osloader.php#process_1)
+- [第十九章、开机流程、模组管理与 Loader](https://linux.vbird.org/linux_basic/centos7/0510osloader.php#process_1)

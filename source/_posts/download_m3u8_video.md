@@ -1,16 +1,15 @@
 ---
 title: 如何爬取 m3u8 视频
 date: 2025-05-07 14:48:59
-updated:
-category: [Tech]
-tags: [m3u8, ffmpeg, python]
+updated: 2026-12-15 17:30:00
+category: [后端与编程]
+tags: [m3u8, FFmpeg, Python]
 mermaid:
-index_img:
+index_img: ../img/cover_m3u8_video.jpg
+excerpt: "记录一次抓取 AES-128 加密 m3u8 视频的逆向实践：定位 33 字节异常密钥来源，分析前端 WASM 解密逻辑，并用 Python 解密分片及 FFmpeg 合并完整视频。"
 ---
 
 在尝试抓取一个网站的视频时，发现它是用 m3u8 格式存储的，基于 AES128 加密，但是获取的密钥不是 16 byte，而是 33 byte，导致无法解密。
-
-<!-- more -->
 
 ## 什么是 m3u8 ？和 hls 的关系？
 
@@ -161,4 +160,20 @@ def decrypt_key(self, encrypted_key):
         raise
 ```
 
-对每个 ts 分片解密以后再利用 ffmpeg 拼接即可。
+## 解密分片并用 FFmpeg 合并
+
+拿到真正的 16 字节 AES-128 密钥后，对每个 `.ts` 分片使用 AES-CBC 模式解密即可（若 `.m3u8` 中的 `#EXT-X-KEY` 未指定 `IV`，通常默认按分片序号大端填充 16 字节作为 `IV`）。
+
+全部 `.ts` 分片解密完成后，按顺序写入列表文件 `filelist.txt`（格式为每行 `file 'seg_0001.ts'`），再通过 FFmpeg 无损拼接成 MP4：
+
+```bash
+ffmpeg -f concat -safe 0 -i filelist.txt -c copy output.mp4
+```
+
+`-c copy` 直接复用原始音视频编码流，不重新编码，拼接速度很快且无画质损失。
+
+## 总结
+
+- 遇到 m3u8 加密视频时，先检查 `.m3u8` 索引文件中的 `#EXT-X-KEY` 与 `IV` 定义；
+- 当接口返回的 key 长度并非标准的 16 字节时，重点排查前端 JS / WASM 中是否存在二次解密逻辑；
+- 还原出 16 字节真实密钥后，逐片完成 AES-128-CBC 解密，再用 `ffmpeg -c copy` 拼接即可。

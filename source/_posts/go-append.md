@@ -2,15 +2,14 @@
 title: 源码分析--Go append
 date: 2024-11-08 17:37:31
 updated:
-category: [Tech]
+category: [后端与编程]
 tags: [Go, 源码分析]
 mermaid:
 index_img: ../img/cover_go_append.jpg
+excerpt: "深入 Go 运行时源码剖析切片内置函数 append 的底层扩容机制，涵盖 growslice、nextslicecap 与 roundupsize 内存对齐逻辑。"
 ---
 
 `func append (s [] T, vs ...T) [] T` 的增长原理
-
-<!-- more -->
 
 在学 Go 语言的过程中，了解到切片，同时学到了切片增长函数 append，在使用的过程中发现一些问题，所以研究源码记录一下。
 
@@ -53,7 +52,7 @@ func printSlice (s [] int) {
 
 我发现一个规律：
 
-```
+```text
 len=5 cap=6
 len=7 cap=8
 len=9 cap=10

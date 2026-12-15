@@ -1,23 +1,15 @@
 ---
 title: 科学上网跨平台详解：iOS / Android / Windows / macOS / Linux
-category:
-  - 网络
-tags:
-  - 科学上网
-  - 代理
-  - Clash
-  - sing-box
-  - VPN
 date: 2026-06-15 14:20:00
 updated:
+category: [网络与安全]
+tags: [科学上网, Clash, sing-box]
 mermaid:
-index_img:
+index_img: ../img/cover_cross_the_wall.jpg
+excerpt: "科学上网的本质是把流量加密后转发给墙外服务器。本文从原理与协议讲起，对比 Windows / macOS / Linux / Android / iOS 五大平台主流客户端，并给出自建节点完整流程。"
 ---
 
-
 科学上网的本质是「把流量加密后转发给一台在墙外的服务器」。协议、客户端、平台三者排列组合让新手无从下手。本文从原理讲起，对比 Windows / macOS / Linux / Android / iOS 五大平台的主流客户端，并给出自建节点的完整流程。
-
-<!--more -->
 
 > [!WARNING]
 > 本文仅用于学习网络代理技术、访问学术与开发资源等正当用途。请遵守你所在地区的法律法规，并对自己的行为负责。
@@ -28,7 +20,7 @@ index_img:
 
 整个链路通常是：
 
-```
+```text
 你的设备 → 本地客户端(加密/伪装) → 墙 → 墙外节点(VPS/机场) → 目标网站
 ```
 

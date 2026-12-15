@@ -1,15 +1,14 @@
 ---
 title: Manjaro + 微星 B365M 主板设置 Wake On Lan
-date: 2020-12-29 12:00
+date: 2020-12-29 12:00:00
 updated:
-category: [OS]
-tags: [WOL, Manjaro]
+category: [系统与运维]
+tags: [WOL, Manjaro, 局域网唤醒]
 index_img: ../img/cover_wake_on_lan.jpg
+excerpt: "记录在 Manjaro Linux 与微星 B365M 主板上配置 Wake On Lan 远程唤醒，以及无显示器环境下配置 x11vnc 虚拟分辨率的完整步骤。"
 ---
 
 Wake On Lan，局域网唤醒主机。上学把台式电脑放家里面了，就想着用手机控制家里面的电脑，有时候在寝室睡觉（冬天）忘关电脑，就想了这样一个损招。
-
-<!-- more -->
 
 ## 准备工作
 

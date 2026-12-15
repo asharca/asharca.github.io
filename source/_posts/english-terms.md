@@ -2,15 +2,14 @@
 title: 互联网常用英语术语表达
 date: 2024-12-22 22:33:03
 updated:
-category: [English]
-tags:
+category: [英语学习]
+tags: [英语, 互联网术语, 技术英语]
 mermaid:
-index_img:
+index_img: ../img/cover_english_terms.jpg
+excerpt: "整理浏览英文技术社区、开源项目与外网讨论时常见的网络安全、游戏、编程开发与日常网络英语缩写及表达。"
 ---
 
 闲逛各大外网社区发现的各类英语术语记录。
-
-<!-- more -->
 
 ## 网络安全与渗透测试术语
 

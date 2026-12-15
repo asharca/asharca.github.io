@@ -2,15 +2,14 @@
 title: Linux 权限控制系统
 date: 2024-11-24 12:24:11
 updated:
-category: [Tech]
-tags: [Linux]
+category: [系统与运维]
+tags: [Linux, 权限管理, SELinux]
 mermaid:
 index_img: ../img/cover-linux-permissions.jpg
+excerpt: "系统梳理 Linux 权限控制体系：从传统 UGO 权限、SUID/SGID/Sticky 特殊权限位，进阶到细粒度 Capabilities 与 SELinux 强制访问控制机制。"
 ---
 
 Linux 除了 rwx 权限之外，还有哪些权限呢？
-
-<!-- more -->
 
 ## Why
 
@@ -237,7 +236,7 @@ SELinux 中的布尔值允许管理员动态调整策略的行为，而无需修
 
      输出示例：
 
-     ```
+     ```text
      drwxr-xr-x. root root system_u:object_r:httpd_sys_content_t:s0 index.html
      ```
 

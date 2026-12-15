@@ -1,9 +1,9 @@
 ---
-title: linux-auth
+title: Linux PAM 认证框架笔记
 date: 2024-11-24 15:09:42
 updated:
-category:
-tags:
+category: [系统与运维]
+tags: [Linux, PAM]
 mermaid:
 index_img:
 ---

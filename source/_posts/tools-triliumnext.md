@@ -1,26 +1,25 @@
 ---
 title: 如何使用 Trilium 做笔记
 date: 2024-10-12 16:57:39
-updated:
-category: [Tools]
-tags: [Notes, Trilium]
+updated: 2026-12-15 17:30:00
+category: [效率工具]
+tags: [Trilium, 笔记, Hexo]
 mermaid:
 index_img: ../img/cover_trilium.jpg
+excerpt: "全面介绍开源笔记软件 TriliumNext 的树形结构、克隆笔记、Promoted 属性、关系图、自定义小部件与 Hexo 博客双向同步实践，助你构建个人知识库。"
 ---
 
 Trilium Notes 开源、跨平台的个人笔记管理软件，可以方便结构化的管理大量笔记，层级无限制，支持多种笔记类型，非常适合用来管理自己的日记、笔记、工作等信息。
 
-<!-- more -->
-
 ## 前言
 
-从第一接触 Markdown 开始，我就一直使用 Markdown 做笔记，后面将所有笔记都写在 Hexo 部署在 Github 上，缺点就是不够隐私。在大学看到同学使用 Notion 做笔记，我也眼馋它对笔记的各种整合，但是因为付费 + 闭源的原因，我还是坚持使用 typora 写笔记。
+从第一次接触 Markdown 开始，我就一直使用 Markdown 做笔记，后面将所有笔记都写在 Hexo 部署在 GitHub 上，缺点就是不够隐私。在大学看到同学使用 Notion 做笔记，我也眼馋它对笔记的各种整合，但是因为付费 + 闭源的原因，我还是坚持使用 typora 写笔记。
 
-在 Github 接触到了 Mrdoc（觅思文档），国人写的在线文档系统，分为开源版和付费版，具有多人写作、版本控制、多平台、导入导出等功能，于是我就将我之前的所有笔记迁移到了 Mrdoc，还买了阿里云的服务器部署，方便实时访问。
+在 GitHub 接触到了 Mrdoc（觅思文档），国人写的在线文档系统，分为开源版和付费版，具有多人写作、版本控制、多平台、导入导出等功能，于是我就将我之前的所有笔记迁移到了 Mrdoc，还买了阿里云的服务器部署，方便实时访问。
 
 随着笔记和想学的内容的增加，我认为开源版 Mrdoc 已经不适合做笔记（层级有限、笔记类型太少），对于我来说就是一个方便管理 md 文件的地方，没有额外的笔记功能。
 
-之前就已经注意了了 Trilium，但是一直没用时间迁移过来，忙着毕业和找工作。现在工作稳定了，为了更方便的学习知识，将博客和笔记分开记录，博客使用 Hexo，笔记使用 Trilium，数据备份到坚果云。接下来开始正式介绍、使用 Trilium。
+之前就已经注意到了 Trilium，但是一直没有时间迁移过来，忙着毕业和找工作。现在工作稳定了，为了更方便的学习知识，将博客和笔记分开记录，博客使用 Hexo，笔记使用 Trilium，数据备份到坚果云。接下来开始正式介绍、使用 Trilium。
 
 > [!CAUTION]
 > 请注意，本文只是介绍 Trilium 的优点和我查阅官方 Wiki 对它的理解，不涉及安装教程。
@@ -29,7 +28,7 @@ Trilium Notes 开源、跨平台的个人笔记管理软件，可以方便结构
 
 ## Trilium 简介
 
-![](../img/trilium.jpg)
+![TriliumNext 界面总览](../img/trilium.jpg)
 
 Trilium 是一款开源的、跨平台的笔记和知识管理应用程序，可以帮助用户高效地组织和管理信息。Trilium 采用树形结构来组织笔记，支持丰富的文本格式、嵌入各种媒体文件、自定义元数据，功能强大且灵活，非常适合用来管理个人笔记。下面我分层次解释 Trilium 的特点。
 
@@ -39,7 +38,7 @@ Trilium 是一款开源的、跨平台的笔记和知识管理应用程序，可
 
 所有笔记都在 root 下，以树形放置
 
-![](../img/trilium_root.jpg)
+![Trilium 树形笔记根目录结构](../img/trilium_root.jpg)
 
 Trilium 支持以下类型的笔记
 
@@ -55,7 +54,7 @@ Trilium 支持以下类型的笔记
 - 思维导图（Mind Map）
 - 归档
 
-![](../img/trilium_note_type.jpg)
+![Trilium 支持的笔记类型列表](../img/trilium_note_type.jpg)
 
 ### 多层级
 
@@ -126,17 +125,17 @@ Trilium 的属性有两种类型
 
 Trilium 给用户自定义的一种属性，被赋予 Promoted 属性的笔记或标签会在列表中优先显示，通常位于列表的顶部。
 
-![](../img/trilium_lable_definition.jpg)
+![Trilium Promoted 属性定义界面](../img/trilium_lable_definition.jpg)
 
 这个属性用户必须定义了才能使用，如上图所示，该属性可以设置是否多值，类型支持 文本、数字、布尔值、Date、Date time、Url。
 
 定义好以后，在需要使用的笔记（节点）加上属性，就会出现在笔记顶部
 
-![](../img/trilium_promoted_lable.jpg)
+![笔记顶部显示的 Promoted 属性](../img/trilium_promoted_lable.jpg)
 
 ### 笔记关系图 Note Map
 
-![](../img/trilium_note_map.jpg)
+![Trilium 笔记关系图 Note Map](../img/trilium_note_map.jpg)
 
 与笔记类型关系图类似，笔记关系图是自动生成的，代表各个笔记（节点）之间的关系
 
@@ -144,7 +143,7 @@ Trilium 给用户自定义的一种属性，被赋予 Promoted 属性的笔记�
 
 将笔记类型设置成 Book 后，Trilium 就会按顺序显示其子笔记的内容，从而营造出一种线性的、类似书本的阅读体验。这种格式对于以连贯、连续的方式查看多个较小的笔记特别有用。
 
-![](../img/trilium_book_note.jpg)
+![Trilium Book 读书笔记视图](../img/trilium_book_note.jpg)
 
 ### 在前端自定义部件
 
@@ -234,7 +233,7 @@ module.exports = WordCountWidget;
 
 笔记的属性加上 `#widget`，重启前端，然后在需要的笔记属性上添加 `#wordCount`，效果如下图
 
-![](../img/trilium_weight.jpg)
+![自定义字数统计小部件效果](../img/trilium_weight.jpg)
 
 ### Day Note 日记
 
@@ -247,11 +246,15 @@ module.exports = WordCountWidget;
 
 Trilium 提供的一种特殊类型的笔记，它允许你将笔记的内容渲染成动态的 HTML 页面，配合上面的 Promoted 属性，可以完成一个体重 Tracker，如下所示
 
-![](../img/trilium_render_note.jpg)
+![Render Note 体重追踪展示效果](../img/trilium_render_note.jpg)
 
 ### TODO
 
 官方编写的任务型脚本，用于管理 TODO，与日记集成，当添加 TODO 或者修改状态为 DONE 时，会自动把标题添加 TODO/DONE 前缀放在日记下。
+
+### 进阶玩法：把 TriliumNext 变成 Hexo 博客后台
+
+最初我选择把个人笔记与 Hexo 博客分开管理；后来为了进一步统一写作体验，基于 TriliumNext 的 ETAPI、富文本转换 API 与自定义右侧栏 Widget，做了一套开源的双向同步旁路服务 [trilium-hexo-sync](https://github.com/asharca/trilium-hexo-sync)：在 Trilium 网页版和桌面端用富文本写完文章，就能在右侧面板上传封面、编辑摘要并一键推送到 GitHub 发布。
 
 ## 总结
 
@@ -259,6 +262,5 @@ Trilium 是一款功能全面、易于使用、扩展性强的笔记软件。入
 
 ## 参考
 
-<https://triliumnext.github.io/Docs/Wiki/patterns-of-personal-knowledge>
-
-<https://triliumnext.github.io/Docs/>
+- [TriliumNext Patterns of Personal Knowledge](https://triliumnext.github.io/Docs/Wiki/patterns-of-personal-knowledge)
+- [TriliumNext 官方文档](https://triliumnext.github.io/Docs/)
