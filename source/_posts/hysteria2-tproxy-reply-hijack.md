@@ -1,41 +1,37 @@
 ---
 title: 透明代理与 hysteria2 同机踩坑记
 date: 2026-06-15 17:20:00
-updated:
+updated: 2026-12-16 11:30:00
 category: [网络与安全]
 tags: [科学上网, Hysteria2, sing-box, mihomo, TPROXY, nftables, 策略路由, MikroTik]
 mermaid: true
 index_img: ../img/cover_hysteria2_tproxy.jpg
-excerpt: "旁路由同机部署 mihomo 透明代理与 sing-box hysteria2 入站连踩两坑：回包被劫持与游戏出站被二次代理。完整复盘抓包排障与 Linux netfilter、fwmark、TPROXY、cgroup 匹配原理。"
+excerpt: "在旁路由上同时运行 mihomo 透明代理和 sing-box hysteria2 节点时，遇到了外部连不上以及游戏频繁断线两个问题。记录从 tcpdump 抓包定位到通过 nftables 独立表和 cgroup 放行解决的完整过程。"
 ---
 
+最近在家里一台旁路由上折腾双用途：一边用 mihomo 跑透明代理（TPROXY）给局域网分流，一边又在同机用 sing-box 开了 hysteria2 入站，方便出门连回家用。配完之后接连遇到两个问题：
 
-一台旁路由，既用 mihomo 做透明代理（tproxy）给全屋分流，又用 sing-box 在上面开了 hysteria2 入站给自己当节点。结果踩了两个坑：
+1. hysteria2 节点外部连不上，本机回环测试正常、网关端口转发也没问题，但用手机流量就是握不上手；
+2. 解决连接问题之后，看网页正常，打游戏却频繁断线。
 
-1. **hy2 节点连不上**——本机回环能通、端口转发也对，但外部客户端死活握不上手；
-2. 好不容易连上了，**网页正常、游戏却总是断**。
+查下来两个问题的根因其实是一样的：这台机器上的透明代理把 sing-box 发出的回包和代理出站流量一并劫持了。下面记录一下排查过程，顺带理一遍这里面涉及的 Linux netfilter、fwmark 策略路由、TPROXY 和 nftables cgroup 匹配机制。
 
-两个坑的根子是同一个：**这台机器自己的透明代理，把 hysteria2 服务端的「回包」和「出站」都吃掉了。** 本文完整复盘排障过程，并借此把 Linux 的 netfilter 钩子、fwmark 策略路由、TPROXY 原理、以及 nftables 的 socket/cgroup 匹配讲透。
+## 环境说明
 
+先列出这次涉及的设备和服务：
 
-## 环境拓扑
+- **主路由**：MikroTik CCR1072，电信（`sfp-ct`）/ 移动（`sfp-cmcc`）双线，负责把公网入站端口 DNAT 转发到内网旁路由。
+- **旁路由**：Ubuntu（内核 6.8），内网 IP `10.0.0.13`，同时跑两个服务：
+  - `mihomo`：以 `clash` 用户（uid `995`）运行，通过 nftables TPROXY 将流量重定向到 `:7895` 做分流。
+  - `sing-box`：以 `root`（uid `0`）运行，监听多个入站端口：hysteria2 `:28585`、tuic `:45362`、vless `:52740`、vmess `:2086`、anytls `:17806`。
 
-先交代清楚谁是谁，这是看懂后面一切的前提：
+另外内网还有一台早先搭的纯 hysteria 服务端 `10.0.10.111`，只跑节点、没开透明代理，正好用来做对照。
 
-- **网关**：MikroTik CCR1072，双线（电信 `sfp-ct` / 移动 `sfp-cmcc`），负责把公网入站 DNAT 给内网旁路由。
-- **旁路由**：一台 Ubuntu（内核 6.8），内网 IP `10.0.0.13`，身上同时跑两类角色：
-  - **出站方向（旁路由本职）**：`mihomo`（以 `clash` 用户 / **uid 995** 运行）用 nftables **TPROXY** 把全屋流量重定向到自己的 `:7895` 做分流。
-  - **入站方向（当节点）**：`sing-box`（以 **root** 运行）开了一堆入站协议——hysteria2 `:28585`、tuic `:45362`、vless `:52740`、vmess `:2086`、anytls `:17806`。
+## 第一个问题：hy2 节点外部连不上
 
-参照物是早先一台**纯 hysteria 服务端** `10.0.10.111`：它只跑 hysteria，不做旁路由、不做 tproxy。后面会看到，正是「有没有 tproxy 这一层」造成了全部差异。
+### 排查现象
 
----
-
-## 第一个坑：hy2 节点连不上
-
-### 现象：能听、能回环、就是连不上
-
-服务在跑、端口在听：
+先确认服务状态和端口监听都没问题：
 
 ```bash
 $ systemctl is-active sing-box
@@ -44,36 +40,34 @@ $ sudo ss -ulnp 'sport = :28585'
 UNCONN 0 0 *:28585 *:* users:(("sing-box",pid=245190,fd=12))
 ```
 
-在**本机**起一个临时 hy2 客户端连 `127.0.0.1:28585`，再用它的 SOCKS 口 curl 出网——**完美通过**，握手、认证、TLS、代理出网整条链路都对，服务端也记下了 `inbound connection from 127.0.0.1`。
+在旁路由本机起一个临时 hy2 客户端连 `127.0.0.1:28585`，再走它的 SOCKS 端口 curl 测试外网，握手、认证、TLS 和代理出网全都正常，sing-box 日志里也记录了 `inbound connection from 127.0.0.1`。
 
-可一旦换成**手机流量（真·外部客户端）**连，就连不上，而且服务端日志**一条外部连接都没有**。本机能通、外部为空，矛盾点很明确：要么入站没进来，要么回包没出去。**抓包。**
+但一换到手机移动网络从公网连进来就超时，sing-box 日志里一条外部连接记录都没有。本机通、外部没反应，问题只可能出在入站没到或者回包没出去，直接抓包看。
 
-### 抓包：回包跑去了 `lo`
+### 抓包定位：回包进了 `lo`
 
 ```bash
 $ sudo tcpdump -ni any udp port 28585
 ```
 
+抓到的结果很直观：
+
 ```text
-ens160 In   <client>.17840 > 10.0.0.13.28585: UDP, length 1200   ← 客户端的包，进来了！
-lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 1280   ← 服务端的回包，却跑去了 lo！
+ens160 In   <client>.17840 > 10.0.0.13.28585: UDP, length 1200   # 客户端请求已到达
+lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 1280   # 服务端回包进了 lo
 lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 688
 ...
 ```
 
-两个事实：**入站是好的**（`ens160 In`，DNAT 后客户端的 QUIC Initial 确实到了）；**回包出不去**——sing-box 生成的握手响应，出口接口是 **`lo`（回环）** 而不是 `ens160`。回包被丢进回环，客户端永远收不到，QUIC 握手完不成，连接自然建立不起来，sing-box 也就不打印日志。
+从抓包可以看到，外部客户端的 QUIC Initial 包确实经网关 DNAT 到了 `ens160`，但 sing-box 发出的握手响应没有从 `ens160` 出去，反而出现在 `lo` 口的 `In` 方向上。回包没发回客户端，QUIC 握手自然卡死，sing-box 也就不会记下建立成功的连接日志。
 
-要理解「为什么回包会跑去 lo」，得先补一段 Linux 网络原理。
+### 相关原理：netfilter、fwmark 与 TPROXY
 
----
+要看懂回包为什么会拐进 `lo`，需要把透明代理在 Linux 内核里的链路理顺。
 
-### 插播：Linux 网络原理——tproxy、fwmark 与策略路由
+#### 1. netfilter 钩子位置
 
-透明代理（tproxy）能「凭空把别人的流量塞进自己」，靠的是内核三件套：**netfilter 钩子** + **fwmark** + **策略路由**。
-
-#### 1. 数据包在内核里的旅程与 netfilter 钩子
-
-一个包进出内核会经过几个固定的「钩子点」，nftables/iptables 就挂在这些点上做手脚：
+数据包进出内核会经过几个固定钩子点，nftables 规则挂在这些点上：
 
 ```text
   NIC rx ──► prerouting ──► [ routing decision ]
@@ -93,65 +87,60 @@ lo     In   10.0.0.13.28585 > <client>.17840: UDP, length 688
                              postrouting ──► NIC tx
 ```
 
-- **prerouting**：所有「进来的」包（含要转发的）第一个经过的点。透明代理拦截**转发流量**就在这里。
-- **output**：本机进程**自己发出**的包经过的点。注意——**sing-box 给客户端的回包、以及 sing-box 代理客户端访问外网的出站，都属于「本机发出」，都会过 output。** 这是后面两个坑的共同入口。
+- `prerouting`：所有进入网卡的包最先经过这里，透明代理拦截局域网转发流量就是挂在这个点。
+- `output`：本机进程发出的包经过这里。无论是 sing-box 给客户端的握手回包，还是它替客户端访问目标网站的出站连接，都属于本机发出，都会经过 `output`。
 
-nftables 的 base chain 用 `hook` + `priority` 定位。同一个钩子上可以挂多条 base chain，按 **priority 数字从小到大**依次执行。还有个关键类型 **`type route` 的 output 链**：如果它**改了包的 fwmark 或目的地址，内核会重新做一次路由判定**——这正是把包「改道」去回环的扳手。
+同一钩子上可以挂多条 base chain，按 `priority` 从小到大执行。另外，`type route` 类型的 `output` 链有个特性：只要规则修改了包的 `fwmark` 或目的地址，内核就会触发重新路由（reroute）。
 
-#### 2. 策略路由：不止一张路由表
+#### 2. 策略路由与多路由表
 
-很多人以为 Linux 只有一张路由表（`main`）。其实内核支持**多张路由表**，由 **`ip rule`（策略规则）**决定某个包该查哪张表。规则按优先级从上往下匹配，可以按**源地址、fwmark、入接口**等条件选表：
+Linux 不止有默认的 `main` 路由表，还可以通过 `ip rule` 按源地址、入接口或 `fwmark` 等条件指定查询哪张路由表：
 
 ```bash
 $ ip rule
 0:      from all lookup local
-100:    from all fwmark 0x1 lookup 100      # ← 带 mark 0x1 的包,改查"表 100"
+100:    from all fwmark 0x1 lookup 100      # 带 mark 0x1 的包改查表 100
 32766:  from all lookup main
 ```
 
-#### 3. fwmark + `dev lo` 这套 TPROXY 戏法
+#### 3. mihomo 如何通过 `fwmark` + `dev lo` 接管本机流量
 
-mihomo 透明代理的核心，就是把「该代理的包」打上 `fwmark 0x1`，再用策略路由把它们导进一张特殊的表：
+看表 100 的内容：
 
 ```bash
 $ ip route show table 100
-local default dev lo scope host        # ← 默认路由指向回环,且是 "local"
+local default dev lo scope host        # 当作本机流量交给 lo 口
 ```
 
-`local default dev lo` 的意思是：**把这些包当作「本机本地交付」，从回环口 `lo` 收下来**。于是 mihomo 监听在 `:7895` 的 TPROXY socket 就能在回环上接到这些「本不属于它」的包，完成透明代理。
+`local default dev lo` 会让内核把命中这条路由的包当作发往本机的流量，从 `lo` 口收进协议栈，这样监听在 `:7895` 的 TPROXY socket 就能把这些包接住。
 
-把链路串起来，mihomo 的 nftables 是这样工作的（两条腿）：
+所以 mihomo 的透明代理实际上分两条路处理流量：
 
-- **转发的 LAN 流量** → 在 **prerouting** 直接 `tproxy to :7895`；
-- **本机自己发出的流量** → 在 **output** 打 `mark 0x1` → 命中 `ip rule 100` → 查表 100 → `dev lo` → 回环上被 tproxy 收走。
+- 局域网其他设备的转发流量：在 `prerouting` 直接 `tproxy to :7895`；
+- 旁路由本机发出的流量：在 `output` 打上 `mark 0x1` → 命中 `ip rule 100` → 查表 100 → 路由到 `dev lo` → 被 TPROXY 接走。
 
-看它的 output 链（精简）：
+简化后的 mihomo `output` 链大致如下：
 
 ```text
 table inet mihomo_tproxy_local {
     chain output {
         type route hook output priority mangle; policy accept;
-        meta skuid 995 ... return                              # ① mihomo 自己(clash 用户)放行,防自环
-        ip daddr { 10.0.0.0/8, 127.0.0.0/8, 192.168.0.0/16, ... } return   # ② 目的是私网/回环,放行
-        meta l4proto { tcp, udp } ... meta mark set 0x00000001             # ③ 其余一律打 mark 0x1
+        meta skuid 995 ... return                                          # 1. mihomo 自己（uid 995）放行，防止回环
+        ip daddr { 10.0.0.0/8, 127.0.0.0/8, 192.168.0.0/16, ... } return   # 2. 私网和回环地址放行
+        meta l4proto { tcp, udp } ... meta mark set 0x00000001             # 3. 其余 TCP/UDP 全部打 mark 0x1
     }
 }
 ```
 
-#### 4. socket 匹配：按进程（uid / cgroup）放行
+#### 4. socket 匹配（uid / cgroup）
 
-第 ① 条 `meta skuid 995 return` 用到了 nftables 的 **`socket` 匹配能力**：内核可以反查「这个包属于哪个本地 socket」，从而知道它的**属主 uid、甚至所属 cgroup**。mihomo 正是用 `skuid 995`（自己的 `clash` 用户）给自己放行，避免代理自己的流量造成死循环。**记住这个机制——后面我们修复时也要靠它。**
+上面第 1 条 `meta skuid 995 return` 用的是 nftables 的 socket 匹配能力：内核在 `output` 阶段可以反查数据包所属的本地 socket，拿到它的属主 uid 或 cgroup。mihomo 靠 `skuid 995` 给自己放行，后面修第二个问题也会用到类似的 cgroup 匹配。
 
----
+### 回包被劫持的原因
 
-### 第一个坑的根因
+对照上面的 `output` 链规则就能看明白：放行名单里只有 `uid 995`（mihomo 自己）和私网/回环目的地址。
 
-现在回头看回包为什么跑去 lo，一切都顺了。看 output 链的豁免名单，只放行两类包：
-
-- `skuid 995`（mihomo 自己）；
-- 目的地是**私网/回环**的包。
-
-而 **sing-box 是以 root（uid 0）运行的**：它发往**公网客户端**的回包，既不是 uid 995，目的地也不是私网——于是结结实实落进第 ③ 条，被打上 `mark 0x1`，然后顺着 `ip rule 100 → 表 100 → dev lo` 被导进回环，灌回了 mihomo。
+sing-box 是以 `root`（uid `0`）跑的，它回给公网客户端的 UDP 包既不是 uid `995`，目标也不是私网 IP，结果落进了第 3 条，被打上 `mark 0x1`，接着按表 100 拐进 `lo` 被 mihomo 吞掉了：
 
 ```mermaid
 flowchart LR
@@ -163,11 +152,11 @@ flowchart LR
   MH -.->|QUIC reply lost| X(("connect fails"))
 ```
 
-这也解释了「**回环测试能通、外部就不行**」：回环回包目的地是 `127.0.0.1`，正好被第 ② 条**私网放行**豁免，根本不会被打标记。一个测试方法的盲区，差点把人带沟里。
+这也顺带解释了为什么本机测试 `127.0.0.1:28585` 能通：目标地址是回环网段，正好命中第 2 条被豁免了，没有触发打标。
 
-### 修复一：用独立 nft 表把回包放出去
+### 解决方法一：新建独立 nft 表清零回包 mark
 
-思路：让服务端回包**绕开 mihomo 的 output 标记**。关键原则——**绝不动 mihomo 的表，也不影响全屋透明代理**。所以新建**一张完全独立的 nft 表**，挂在 output 钩子上、优先级排在 mihomo **之后**（`mangle + 10`，利用前面讲的「`type route` 改了 mark 会重新路由」），把这些入站监听端口的回包 `mark` 清零：
+为了不改动 mihomo 自动维护的规则，也避免影响局域网透明代理，这里单独建一张 `hy2fix` 表，同样挂在 `output` 上，把优先级设在 mihomo 之后（`mangle + 10`）。利用 `type route` 修改 mark 后会重新路由的特性，把 sing-box 各入站端口发出的回包 `mark` 清零：
 
 ```bash
 table inet hy2fix {
@@ -179,89 +168,92 @@ table inet hy2fix {
 }
 ```
 
-mark 归零后，包不再命中 `ip rule 100`，落回 `main` 表正常路由——从 `ens160` 发给网关，对称回到客户端。改完抓包，回包从 `lo` 变成了 `ens160 Out`，hy2 节点连上了。
+清零后回包不再匹配 `ip rule 100`，重新查 `main` 表从 `ens160` 正常发回网关。改完后再次抓包，回包接口变成了 `ens160 Out`，手机端顺利连上。
 
-> 这只匹配「源端口是服务端口」的本机出站包；全屋转发流量走 prerouting，与这条链毫无交集，**透明代理零影响**。
+这条规则只影响源端口为指定服务端口的本机出站包，不涉及 `prerouting` 的局域网转发流量。
 
----
+## 第二个问题：连上后游戏频繁断线
 
-## 第二个坑：连上了，游戏却总断
+节点能连上以后，正常刷网页、看 YouTube 都没问题，但玩部落冲突时隔一会儿就断线。换回之前那台纯 hysteria 机器 `10.0.10.111` 测试则完全正常。
 
-hy2 节点能用之后，新问题来了：**访问 Google / YouTube 正常，一打游戏（部落冲突）就频繁断线**。而早先那台纯 hy 服务端 `10.0.10.111` 打游戏一点事没有。
+### 抓包定位：游戏出站被二次代理
 
-### 抓包：游戏出站被二次代理
-
-先看 hy2 客户端在访问哪些目的地：
+先看 sing-box 侧收到的目标连接：
 
 ```text
-hy2-sb: inbound connection to game.clashofclans.com:9339      ← 部落冲突游戏服
+hy2-sb: inbound connection to game.clashofclans.com:9339
 hy2-sb: inbound connection to clashofclans.inbox.supercell.com:443
-hy2-sb: inbound connection to www.reddit.com:443             ← 也有翻墙流量
+hy2-sb: inbound connection to www.reddit.com:443
 ```
 
-再抓 `lo`，看到大量 **RST（连接重置）**飞向台湾 HiNet / 亚洲游戏服务器：
+再去抓 `lo` 口，能看到发往亚洲/台湾游戏服务器方向出现了大量 TCP RST：
 
 ```text
 10.0.0.13.35068 > 119.147.126.235.443: Flags [R]
-10.0.0.13.49044 > 211.75.210.74.443:  Flags [R]   (HiNet 台湾)
-...（成片重置）
+10.0.0.13.49044 > 211.75.210.74.443:  Flags [R]   # 台湾 HiNet
+...
 ```
 
-再用 `ip route get` 把机制坐实（这就是上面讲的策略路由）：
+用 `ip route get` 验证一下带不带 mark 的路由差异：
 
 ```bash
 $ ip route get 8.8.8.8 mark 0x1
-local 8.8.8.8 dev lo table 100 ...      # 带 mark → 进回环 → mihomo → 走香港
+local 8.8.8.8 dev lo table 100 ...      # 带 mark，进 lo 交给 mihomo
 $ ip route get 8.8.8.8
-8.8.8.8 via 10.0.0.1 dev ens160 ...     # 不带 mark → 直连(我们想要的)
+8.8.8.8 via 10.0.0.1 dev ens160 ...     # 不带 mark，走主路由直连
 ```
 
-### 第二个坑的根因
+### 原因分析
 
-道理和第一个坑同源，只是这次是**出站方向**：sing-box 替 hy2 客户端访问外网时，发出的包**源端口是随机高位口**（不在我们 `hy2fix` 的 sport 名单里），又是 root 发出、目的是公网——于是再次被 mihomo 的 output 打 `mark 0x1`，导回环、灌进 mihomo，被**当成本机出站流量套用旁路由的分流规则**：
+根因和第一个问题一致，只是发生在代理出站方向。
+
+sing-box 收到客户端请求后，向目标网站发起出站连接时使用的是随机高位源端口，不在前面 `hy2fix` 的 `sport` 列表里；而进程依然是 `root`，目标也是公网地址，于是这些出站包又在 `output` 被 mihomo 打上 `mark 0x1`，转进 `lo` 再套了一层旁路由的分流规则：
 
 ```yaml
-# mihomo 配置
-- DOMAIN-SUFFIX,clashofclans.com,Game     # 游戏 → "Game" 组(海外节点)
+# mihomo 分流规则片段
+- DOMAIN-SUFFIX,clashofclans.com,Game     # 游戏走 Game 代理组
 - DOMAIN-SUFFIX,supercell.com,Game
-- MATCH,国外                               # 其余 → "国外" 组(海外节点)
+- MATCH,国外                               # 其余走海外节点
 ```
 
-于是出现了荒唐的多重套娃：
+实际链路就变成了双重代理：
 
-| 流量 | mihomo 判给 | 实际路径 | 结果 |
-|------|------------|----------|------|
-| reddit / google | `国外`→海外节点 | client→hy2→**box→香港→站点** | 网页能忍受多跳 ✅ |
-| **game.clashofclans.com:9339** | `Game`→海外节点 | client→hy2→**box→香港→台湾游戏服** | 实时游戏被延迟/绕路搞崩，**RST 断开** ❌ |
+| 目标流量 | mihomo 命中规则 | 实际转发路径 | 表现 |
+| --- | --- | --- | --- |
+| Reddit / Google | `国外` 代理组 | client → hy2 → sing-box → mihomo → 海外节点 → 目标站 | 网页延迟不敏感，可用 |
+| `game.clashofclans.com:9339` | `Game` 代理组 | client → hy2 → sing-box → mihomo → 海外节点 → 台湾游戏服 | 长连接高抖动，频繁 RST 断线 |
 
-**纯 hy 服务端 `10.0.10.111` 没有 mihomo 这一层，sing-box 直接出网，游戏流量原样直连 → 正常。** 而这台 `10.0.0.13` 因为兼任旁路由，sing-box 的出站被自己的透明代理劫持二次分流，这就是冲突根源。
+对比纯节点机器 `10.0.10.111`，那里没有透明代理，sing-box 出站直接走宽带出去，所以游戏稳定。
 
-### 修复二：按 cgroup 让 sing-box 整体直连出网
+### 解决方法二：按 cgroup 放行 sing-box 全部流量
 
-第一个坑只放行了「回包」（按 sport）；要修游戏，得让 **sing-box 的全部流量（含随机端口的出站）**都绕开 mihomo。出站端口是随机的，没法按 sport 匹配——这时就轮到前面讲的 **socket cgroup 匹配**登场了。
+因为代理出站端口是随机的，按 `sport` 匹配覆盖不到，这里改用 systemd 的 cgroup 来按服务整体放行。
 
-sing-box 由 systemd 拉起，它的所有 socket 都归属 cgroup `system.slice/sing-box.service`。在我们那张独立表里加一条「按服务 cgroup 整体清 mark」：
+`sing-box` 由 systemd 管理，它的所有 socket 都属于 `system.slice/sing-box.service`。在原来的 `hy2fix` 表里补一条 `socket cgroupv2` 规则：
 
 ```bash
 table inet hy2fix {
     chain out {
         type route hook output priority mangle + 10; policy accept;
-        # 回包(稳定的 sport 匹配,保证握手永远能回)
+        # 入站回包按固定源端口清 mark
         udp sport { 28585, 10443, 45362 } meta mark set 0x00000000
         tcp sport { 52740, 2086, 17806 } meta mark set 0x00000000
-        # sing-box 全量流量 → 直连出网(修游戏),按服务 cgroup 匹配
+        # sing-box 进程所有出站流量按 cgroup 清 mark，直接出网
         socket cgroupv2 level 2 "system.slice/sing-box.service" meta mark set 0x00000000
     }
 }
 ```
 
-这样 sing-box 的出站包也被清掉 mark → 走 `main` 表 → 从 `ens160` 直连出网，行为和纯 hy 服务端一致。抓包验证：sing-box 出公网 **2060 包全走 `ens160 Out`**，cgroup 命中数持续上涨，游戏 RST 消失。
+加上后再次抓包，sing-box 发往公网的包全部从 `ens160 Out` 出去，不再进 `lo`，游戏断线问题消失。
 
-> **这个方案的代价（要想清楚再用）**：sing-box 出站既然整体直连，那么**通过这个节点访问被墙网站也会走国内直连 → 打不开**。所以这个节点的定位就变成了「国内/游戏直连出口」；要翻墙，在客户端把那些站走**另一个海外节点**即可。
+> [!NOTE]
+> 这样配置后，sing-box 的所有出站都会绕过 mihomo 直接走本地宽带出口，这个节点就只适合作为直连回家或游戏直连出口；需要访问海外受限站点时，在客户端分流给其他海外节点即可。
 
-#### cgroup 匹配的一个坑：会随服务重启失效
+#### cgroup 规则在服务重启后失效的问题
 
-`socket cgroupv2` 的 cgroup id 是在 **nft 加载规则那一刻**解析的；一旦 `sing-box.service` 重启，cgroup id 变了，旧规则就匹配不到了。解决办法是把持久化服务和 sing-box **绑定重启**：
+`socket cgroupv2` 规则在加载时会把路径解析成当时的 cgroup inode ID。如果之后重启了 `sing-box.service`，systemd 会新建 cgroup，旧规则里的 ID 就不再匹配。
+
+可以把规则写到 `/etc/hy2fix.nft`，再配一个随 `sing-box.service` 联动重启的 systemd oneshot 服务：
 
 ```ini
 # /etc/systemd/system/hy2fix.service
@@ -269,7 +261,7 @@ table inet hy2fix {
 Description=hy2fix - keep inbound servers off mihomo tproxy
 After=network-online.target sing-box.service
 Wants=network-online.target
-PartOf=sing-box.service          # ← sing-box 重启时,本服务跟着重启,重新解析 cgroup
+PartOf=sing-box.service
 
 [Service]
 Type=oneshot
@@ -280,15 +272,13 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 ```
 
-把那张表写进 `/etc/hy2fix.nft`，`systemctl enable hy2fix.service` 开机自启即可。它是独立表，mihomo 重启重建自己的表时也不会碰它。
+执行 `systemctl enable --now hy2fix.service` 后，开机以及每次 `sing-box` 重启都会自动重新加载规则。由于使用了独立表，mihomo 重载自己的规则时也不会覆盖它。
 
----
+## 总结
 
-## 几条教训
+1. 在开启了本机 TPROXY 的机器上同时部署入站代理服务，很容易出现「服务回包或出站流量被同机透明代理劫持」的问题。如果服务进程没有加进豁免规则，回包被吞会导致握手失败，出站被吞会导致二次代理。
+2. 排查入站问题时，不能只信 `127.0.0.1` 的回环测试。透明代理通常会放行回环和私网网段，本机测试正常并不代表公网回包路径也正常。
+3. 遇到路由类问题直接抓包看接口最省时间，看到本该从物理网卡出去的包出现在 `lo In`，基本就能马上定位到策略路由或 TPROXY 标记。
+4. 用独立 nft 表做减法比较稳妥：固定入站端口按 `sport` 兜底，随机出站端口按 `cgroupv2` 放行，再通过 `PartOf` 绑定重启，不侵入原有透明代理配置。
 
-1. **在 tproxy 机器上开入站服务，天生会撞上"被自己代理"的问题。** 透明代理为了重定向「本机出站」，会在 output 上给流量打标记并改路由；你的服务端**回包**和**代理出站**都是「本机出站」，不在豁免名单里就会被一起带走。回包被带走 → 连不上；出站被带走 → 被二次分流，游戏崩。
-2. **回环测试 ≠ 外部测试。** 回环回包目的地是 `127/8`，正好落在 tproxy 的私网放行规则里，会给你「服务没问题」的错觉。判断入站服务到底通不通，要么从真正的外部客户端测，要么直接抓包看回包接口。
-3. **抓包看 `In`/`Out` 接口是定位这类问题的金标准。** `lo In` 而非 `ens160 Out` 这一个细节，直接锁定「回包/出站被导去回环」，省掉所有猜测。
-4. **修复要做减法、按进程身份精准放行。** 独立一张表，按 **sport**（稳定）保回包、按 **cgroup**（覆盖随机端口）保出站，既不碰 mihomo 又重启不丢。理解 fwmark/策略路由/socket 匹配这套机制，才能开出这种"外科手术式"的药方。
-
-> 排障路上还踩过一个坑：一度根据 MikroTik `/ip cloud` 显示的公网地址和接口 IP 不一致，误判移动线是 CGNAT、入站不可达。后来抓包证明入站完全正常——`/ip cloud` 反映的是路由器**自身出站**被策略路由后的出口，不能拿它单独判定一条线能不能入站。**结论永远以抓包为准。**
+另外排查过程中还走过一段弯路：一开始看到 MikroTik `/ip cloud` 显示的公网 IP 和移动口拿到的地址不一致，误以为移动线变成了 CGNAT 导致入站不通。后来抓包才确认入站包其实一直正常进来了——`/ip cloud` 走的是路由器自身的出站策略路由，不能用来判断某条宽带是否具备公网入站条件。
